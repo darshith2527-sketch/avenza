@@ -1,0 +1,41 @@
+{
+  "name": "seatsure",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Seat map booking engine \u2014 group-adjacent seat allocation with database-enforced double-booking prevention",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:migrate": "psql \"$DATABASE_URL\" -f drizzle/0000_init.sql",
+    "db:seed": "tsx lib/db/seed.ts",
+    "db:reset": "npm run db:migrate && npm run db:seed",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "db:setup": "tsx lib/db/setup.ts",
+    "vercel-build": "tsx lib/db/setup.ts && next build"
+  },
+  "dependencies": {
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "drizzle-orm": "^0.38.0",
+    "postgres": "^3.4.5",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "tsx": "^4.19.2",
+    "drizzle-kit": "^0.30.0",
+    "tailwindcss": "^3.4.17",
+    "postcss": "^8.4.49",
+    "autoprefixer": "^10.4.20",
+    "@playwright/test": "^1.49.0",
+    "@axe-core/playwright": "^4.10.1"
+  }
+}
