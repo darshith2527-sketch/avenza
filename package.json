@@ -1,5 +1,5 @@
 {
-  "name": "seatsure",
+  "name": "avenza",
   "version": "0.1.0",
   "private": true,
   "description": "Seat map booking engine \u2014 group-adjacent seat allocation with database-enforced double-booking prevention",

@@ -5,7 +5,7 @@
  * partial unique index is the thing under test, and a mocked database would
  * pass while the real system double-books.
  *
- * A separate database (seatsure_test) means `npm test` never touches the dev or
+ * A separate database (avenza_test) means `npm test` never touches the dev or
  * demo data.
  */
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import postgres from 'postgres';
 import { seedDatabase } from '../lib/db/seedData';
 
-export const TEST_DB = 'seatsure_test';
+export const TEST_DB = 'avenza_test';
 
 export function testUrl(): string {
   const base = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;

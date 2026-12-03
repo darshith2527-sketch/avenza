@@ -1,4 +1,4 @@
--- SeatSure — initial schema
+-- Avenza — initial schema
 --
 -- The design rule that shapes this file: seat availability is DERIVED, never stored.
 -- There is no status column on `seats`. A seat's status for a show is computed by

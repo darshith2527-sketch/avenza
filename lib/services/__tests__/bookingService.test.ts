@@ -36,7 +36,7 @@ describe('createBooking', () => {
     const { booking, replayed } = await createBooking(await request(['F8', 'F9', 'F10', 'F11']));
 
     expect(replayed).toBe(false);
-    expect(booking.code).toMatch(/^SS-[2-9A-HJ-NP-Z]{6}$/);
+    expect(booking.code).toMatch(/^AV-[2-9A-HJ-NP-Z]{6}$/);
     expect(booking.seats.map((s) => s.label)).toEqual(['F8', 'F9', 'F10', 'F11']);
     expect(booking.status).toBe('active');
     expect(await activeRowsFor(booking.showId, booking.seats.map((s) => s.seatId))).toBe(4);
@@ -207,8 +207,8 @@ describe('cancelBooking', () => {
     const { booking } = await createBooking(await request(['K5']));
     expect((await getBooking(booking.code.toLowerCase())).code).toBe(booking.code);
 
-    await expectError(getBooking('SS-ZZZZZZ'), 'BOOKING_NOT_FOUND');
+    await expectError(getBooking('AV-ZZZZZZ'), 'BOOKING_NOT_FOUND');
     await expectError(getBooking('garbage'), 'VALIDATION_FAILED');
-    await expectError(cancelBooking('SS-ZZZZZZ'), 'BOOKING_NOT_FOUND');
+    await expectError(cancelBooking('AV-ZZZZZZ'), 'BOOKING_NOT_FOUND');
   });
 });

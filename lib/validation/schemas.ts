@@ -51,12 +51,12 @@ export const createBookingSchema = z.object({
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
-/** Booking codes look like SS-7K4QX2. */
+/** Booking codes look like AV-7K4QX2. */
 export const bookingCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^SS-[2-9A-HJ-NP-Z]{6}$/, "That booking code doesn't look right.");
+  .regex(/^AV-[2-9A-HJ-NP-Z]{6}$/, "That booking code doesn't look right.");
 
 /**
  * Parses or throws a 400 AppError carrying a per-field message map, so the

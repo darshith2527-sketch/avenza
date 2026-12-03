@@ -15,7 +15,7 @@ async function bookDirectly(showId: string, labels: string[], status: 'active' |
   const ids = await seatIds(labels);
   const [booking] = await sql<{ id: string }[]>`
     INSERT INTO bookings (code, show_id, customer_name, customer_phone, total_paise, status, idempotency_key)
-    VALUES (${'SS-T' + Math.random().toString(36).slice(2, 8).toUpperCase()}, ${showId}, 'Test', '9000000000', 0, ${status}, gen_random_uuid())
+    VALUES (${'AV-T' + Math.random().toString(36).slice(2, 8).toUpperCase()}, ${showId}, 'Test', '9000000000', 0, ${status}, gen_random_uuid())
     RETURNING id
   `;
   for (const seatId of ids) {

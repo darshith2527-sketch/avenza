@@ -1,18 +1,18 @@
-# Deploying SeatSure (Vercel + Neon, free tiers)
+# Deploying Avenza (Vercel + Neon, free tiers)
 
 About 10 minutes. You need a GitHub account and a Vercel account.
 
 ## 1. Put the code on GitHub
 
-Create an **empty** repository called `seatsure` on GitHub (no README, no
+Create an **empty** repository called `avenza` on GitHub (no README, no
 .gitignore — the project already has them). Then, inside the unzipped folder:
 
 ```bash
 git init
 git add .
-git commit -m "SeatSure: seat booking engine"
+git commit -m "Avenza: seat booking engine"
 git branch -M main
-git remote add origin https://github.com/<your-username>/seatsure.git
+git remote add origin https://github.com/<your-username>/avenza.git
 git push -u origin main
 ```
 
@@ -20,7 +20,7 @@ git push -u origin main
 
 ## 2. Import it into Vercel
 
-Vercel dashboard → **Add New… → Project** → import `seatsure` → **Deploy**.
+Vercel dashboard → **Add New… → Project** → import `avenza` → **Deploy**.
 
 **The first build is expected to fail** with
 `DATABASE_URL is not set`. That is deliberate: the build sets up the database,
@@ -30,7 +30,7 @@ its first visitor.
 ## 3. Add the database
 
 In the project: **Storage → Create Database → Neon (Serverless Postgres)** →
-create it (free plan) → **Connect** it to the `seatsure` project for all
+create it (free plan) → **Connect** it to the `avenza` project for all
 environments. This sets `DATABASE_URL` for you.
 
 ## 4. Redeploy
@@ -45,7 +45,7 @@ Seeded: 200 seats, 4 shows.
 ```
 
 Your link is the **Domains** entry on the project page, e.g.
-`https://seatsure-<something>.vercel.app`.
+`https://avenza-<something>.vercel.app`.
 
 ## What happens on later deploys
 

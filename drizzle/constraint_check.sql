@@ -22,24 +22,24 @@ CREATE TEMP VIEW target AS
 \echo '=== Setting up two bookings for the same seat ==='
 
 INSERT INTO bookings (code, show_id, customer_name, customer_phone, total_paise, idempotency_key)
-SELECT 'SS-TEST01', show_id, 'Alice', '9000000001', 35000, gen_random_uuid() FROM target;
+SELECT 'AV-TEST01', show_id, 'Alice', '9000000001', 35000, gen_random_uuid() FROM target;
 
 INSERT INTO bookings (code, show_id, customer_name, customer_phone, total_paise, idempotency_key)
-SELECT 'SS-TEST02', show_id, 'Bob', '9000000002', 35000, gen_random_uuid() FROM target;
+SELECT 'AV-TEST02', show_id, 'Bob', '9000000002', 35000, gen_random_uuid() FROM target;
 
 \echo ''
 \echo '=== 1. Alice books seat F8 — expect success ==='
 
 INSERT INTO booking_seats (booking_id, show_id, seat_id, price_paise, status)
 SELECT b.id, t.show_id, t.seat_id, 35000, 'active'
-FROM target t, bookings b WHERE b.code = 'SS-TEST01';
+FROM target t, bookings b WHERE b.code = 'AV-TEST01';
 
 \echo ''
 \echo '=== 2. Bob books the SAME seat F8 — expect UNIQUE VIOLATION ==='
 
 INSERT INTO booking_seats (booking_id, show_id, seat_id, price_paise, status)
 SELECT b.id, t.show_id, t.seat_id, 35000, 'active'
-FROM target t, bookings b WHERE b.code = 'SS-TEST02';
+FROM target t, bookings b WHERE b.code = 'AV-TEST02';
 
 \echo ''
 \echo '=== 3. Active rows for that seat — expect exactly 1 ==='
@@ -53,17 +53,17 @@ WHERE bs.show_id = t.show_id AND bs.seat_id = t.seat_id AND bs.status = 'active'
 
 UPDATE booking_seats bs SET status = 'cancelled'
 FROM target t, bookings b
-WHERE bs.booking_id = b.id AND b.code = 'SS-TEST01'
+WHERE bs.booking_id = b.id AND b.code = 'AV-TEST01'
   AND bs.show_id = t.show_id AND bs.seat_id = t.seat_id;
 
-UPDATE bookings SET status = 'cancelled', cancelled_at = now() WHERE code = 'SS-TEST01';
+UPDATE bookings SET status = 'cancelled', cancelled_at = now() WHERE code = 'AV-TEST01';
 
 \echo ''
 \echo '=== 5. Bob retries the same seat — expect success now ==='
 
 INSERT INTO booking_seats (booking_id, show_id, seat_id, price_paise, status)
 SELECT b.id, t.show_id, t.seat_id, 35000, 'active'
-FROM target t, bookings b WHERE b.code = 'SS-TEST02';
+FROM target t, bookings b WHERE b.code = 'AV-TEST02';
 
 \echo ''
 \echo '=== 6. Final state — expect 1 active, 1 cancelled, history preserved ==='
@@ -76,6 +76,6 @@ GROUP BY bs.status ORDER BY bs.status;
 \echo ''
 \echo '=== Cleanup ==='
 
-DELETE FROM bookings WHERE code IN ('SS-TEST01', 'SS-TEST02');
+DELETE FROM bookings WHERE code IN ('AV-TEST01', 'AV-TEST02');
 
-SELECT count(*) AS leftover_test_rows FROM bookings WHERE code LIKE 'SS-TEST%';
+SELECT count(*) AS leftover_test_rows FROM bookings WHERE code LIKE 'AV-TEST%';

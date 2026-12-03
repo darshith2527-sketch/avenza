@@ -1,4 +1,4 @@
-# SeatSure
+# Avenza
 
 Seat map booking engine. Group-adjacent seat allocation with database-enforced
 double-booking prevention.
@@ -107,7 +107,7 @@ defence. Both pass, and in the second run every rejection is tagged
 `detectedBy: 'index'`. That is the proof that the pre-check is an optimisation
 and the index is the guarantee.
 
-Tests use their own database (`seatsure_test`), created and seeded
+Tests use their own database (`avenza_test`), created and seeded
 automatically, so `npm test` never touches dev or demo data.
 
 ## Keyboard

@@ -93,7 +93,7 @@ function conflictError(
  * pre-check is an optimisation and not part of the guarantee.
  */
 function precheckEnabled(): boolean {
-  return process.env.SEATSURE_DISABLE_PRECHECK !== '1';
+  return process.env.AVENZA_DISABLE_PRECHECK !== '1';
 }
 
 /**

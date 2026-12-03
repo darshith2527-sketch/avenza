@@ -5,7 +5,7 @@ import { sql } from './client';
 import { seedDatabase } from './seedData';
 
 async function main() {
-  console.log('Seeding SeatSure…');
+  console.log('Seeding Avenza…');
   const counts = await seedDatabase(sql);
   console.log(`  hall:  1`);
   console.log(`  seats: ${counts.seats} (${counts.blocked} blocked, ${counts.accessible} accessible)`);

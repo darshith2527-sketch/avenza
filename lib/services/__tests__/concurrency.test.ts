@@ -50,7 +50,7 @@ describe.each([
 ])('concurrency (%s)', (_label, indexOnly) => {
   beforeEach(async () => {
     await clearBookings();
-    if (indexOnly) vi.stubEnv('SEATSURE_DISABLE_PRECHECK', '1');
+    if (indexOnly) vi.stubEnv('AVENZA_DISABLE_PRECHECK', '1');
   });
   afterEach(() => vi.unstubAllEnvs());
 
