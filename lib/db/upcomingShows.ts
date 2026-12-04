@@ -32,7 +32,7 @@ function programmeFor(slot: Date) {
 
 /** Ensures at least UPCOMING_SHOWS future shows exist. Safe to call concurrently. */
 export async function ensureUpcomingShows(sql: postgres.Sql | postgres.TransactionSql): Promise<number> {
-  const [hall] = await sql<{ id: string }[]>`SELECT id FROM halls ORDER BY name LIMIT 1`;
+  const [hall] = await sql<{ id: string }[]>`SELECT id FROM halls WHERE name = 'Hall 1'`;
   if (!hall) return 0;
 
   const rows = upcomingSlots().map((slot) => ({

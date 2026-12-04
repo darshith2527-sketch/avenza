@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import postgres from 'postgres';
 import { seedDatabase } from './seedData';
 import { ensureUpcomingShows } from './upcomingShows';
+import { ensureCinemaHall } from './cinemaHall';
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -36,6 +37,8 @@ async function main() {
 
     const added = await ensureUpcomingShows(sql);
     console.log(`Upcoming shows topped up (+${added}).`);
+    await ensureCinemaHall(sql);
+    console.log('Cinema hall (Screen 3) ready.');
   } finally {
     await sql.end();
   }

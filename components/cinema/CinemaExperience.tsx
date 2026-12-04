@@ -6,27 +6,57 @@
  *   view   → 3D: camera flies into your seat; details panel on the right
  *   ticket → confirmation card with a QR code
  *
- * Frontend only: a "booking" lives in component state and is gone on refresh.
+ * Backed by the real engine: live availability (polled), server-side pricing,
+ * transactional booking with idempotency, and a real scannable QR code.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Seat } from '@/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Seat, SeatRow } from '@/types';
 import { nextPosition, type GridPosition, type NavKey } from '@/components/seat-map/navigation';
-import { buildHall, MOVIE, rupees } from './cinemaLayout';
+import { MOVIE, rupees } from './cinemaLayout';
+import QRCode from 'qrcode';
 import type { CinemaScene } from './CinemaScene';
 
 type Stage = 'map' | 'view' | 'ticket';
 const MAX_SEATS = 8;
 const NAV = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
-export default function CinemaExperience() {
-  const [taken, setTaken] = useState<ReadonlySet<string>>(() => new Set());
-  const rows = useMemo(() => buildHall(taken), [taken]);
+/** API seats use UUIDs; the 3D scene and the map use labels like "A5". */
+function toLabelRows(rows: SeatRow[]): { rows: SeatRow[]; uuid: Map<string, string> } {
+  const uuid = new Map<string, string>();
+  const out = rows.map((r) => ({
+    ...r,
+    seats: r.seats.map((s) => {
+      const label = `${s.rowLabel}${s.seatNumber}`;
+      uuid.set(label, s.id);
+      return { ...s, id: label };
+    }),
+  }));
+  return { rows: out, uuid };
+}
+
+const newKey = () => crypto.randomUUID();
+
+export default function CinemaExperience({ showId, startsAt }: { showId: string; startsAt: string }) {
+  const showtime = useMemo(
+    () =>
+      new Date(startsAt).toLocaleString('en-IN', {
+        weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata',
+      }),
+    [startsAt],
+  );
+  const [rows, setRows] = useState<SeatRow[]>([]);
+  const uuidByLabel = useRef(new Map<string, string>());
+  const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [viewing, setViewing] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>('map');
   const [code, setCode] = useState('');
+  const [booked, setBooked] = useState<{ seats: string[]; total: number }>({ seats: [], total: 0 });
   const [announcement, setAnnouncement] = useState('');
   const [webgl, setWebgl] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [bookError, setBookError] = useState('');
+  const idemKey = useRef(newKey());
 
   const mount = useRef<HTMLDivElement>(null);
   const scene = useRef<CinemaScene | null>(null);
@@ -35,13 +65,38 @@ export default function CinemaExperience() {
   const chosen = selected.map((id) => seatsById.get(id)!).filter(Boolean);
   const total = chosen.reduce((n, s) => n + s.pricePaise, 0);
 
+  /** Live availability from the server. Polled, so other people's bookings appear within seconds. */
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/shows/${showId}/seats`, { cache: 'no-store' });
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as { rows: SeatRow[] };
+      const mapped = toLabelRows(data.rows);
+      uuidByLabel.current = mapped.uuid;
+      setRows(mapped.rows);
+      setLoadError('');
+      // Drop any selected seat someone else just took.
+      setSelected((sel) => sel.filter((id) => mapped.rows.some((r) => r.seats.some((s) => s.id === id && s.status === 'available'))));
+    } catch {
+      setLoadError("Couldn't load seats. Retrying…");
+    }
+  }, [showId]);
+
   useEffect(() => {
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    if (!hasRows) return;
     let cancelled = false;
     import('./CinemaScene')
       .then(({ CinemaScene }) => {
         if (cancelled || !mount.current) return;
         try {
-          scene.current = new CinemaScene(mount.current, buildHall());
+          scene.current = new CinemaScene(mount.current, rows);
         } catch {
           setWebgl(false);
         }
@@ -52,7 +107,9 @@ export default function CinemaExperience() {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, []);
+    // The room is built once; later availability changes only recolour seats.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasRows]);
 
   useEffect(() => scene.current?.setStates(rows, new Set(selected)), [rows, selected]);
 
@@ -70,6 +127,7 @@ export default function CinemaExperience() {
   const viewFrom = (id: string) => {
     setViewing(id);
     setStage('view');
+    setBookError('');
     scene.current?.flyToSeat(id);
     setAnnouncement(`View from seat ${id}.`);
   };
@@ -79,15 +137,45 @@ export default function CinemaExperience() {
     scene.current?.toOverview();
   };
 
-  const book = () => {
-    const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-    setCode('AV-' + Array.from({ length: 6 }, () => alphabet[Math.floor(Math.random() * 32)]).join(''));
-    setStage('ticket');
-    setAnnouncement('Booking confirmed.');
+  /** Real booking: the server re-checks every seat inside one transaction. */
+  const book = async (customerName: string, customerPhone: string) => {
+    setBusy(true);
+    setBookError('');
+    try {
+      const res = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          showId,
+          seatIds: selected.map((l) => uuidByLabel.current.get(l)),
+          customerName,
+          customerPhone,
+          idempotencyKey: idemKey.current,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message ?? 'Booking failed. Please try again.';
+        setBookError(msg);
+        setAnnouncement(msg);
+        idemKey.current = newKey();
+        await load();
+        return;
+      }
+      setCode(data.booking.code);
+      setBooked({ seats: [...selected], total: data.booking.totalPaise ?? total });
+      setStage('ticket');
+      setAnnouncement('Booking confirmed.');
+      idemKey.current = newKey();
+      load();
+    } catch {
+      setBookError('Network error. Your seats were not booked — try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const done = () => {
-    setTaken((prev) => new Set([...prev, ...selected]));
     setSelected([]);
     setViewing(null);
     setStage('map');
@@ -115,11 +203,14 @@ export default function CinemaExperience() {
           Avenza <span className="text-teal-300">Cinemas</span>
         </p>
         <p className="text-right text-xs text-slate-400">
-          {MOVIE.title} · {MOVIE.showtime}
+          {MOVIE.title} · {showtime}
         </p>
       </header>
 
-      {stage === 'map' && (
+      {stage === 'map' && !hasRows && (
+        <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">{loadError || 'Loading seats…'}</p>
+      )}
+      {stage === 'map' && hasRows && (
         <SeatMapPanel rows={rows} selected={selected} onToggle={toggle} chosen={chosen} total={total} onView={viewFrom} />
       )}
 
@@ -131,11 +222,14 @@ export default function CinemaExperience() {
           onSwitch={viewFrom}
           onBack={backToMap}
           onBook={book}
+          busy={busy}
+          error={bookError}
+          showtime={showtime}
           webgl={webgl}
         />
       )}
 
-      {stage === 'ticket' && <Ticket code={code} chosen={chosen} total={total} onDone={done} />}
+      {stage === 'ticket' && <Ticket code={code} seats={booked.seats} total={booked.total} showtime={showtime} onDone={done} />}
 
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -154,7 +248,7 @@ function SeatMapPanel({
   total,
   onView,
 }: {
-  rows: ReturnType<typeof buildHall>;
+  rows: SeatRow[];
   selected: string[];
   onToggle: (s: Seat) => void;
   chosen: Seat[];
@@ -270,7 +364,7 @@ function SeatMapPanel({
   );
 }
 
-function findPos(rows: ReturnType<typeof buildHall>, id: string): GridPosition | null {
+function findPos(rows: SeatRow[], id: string): GridPosition | null {
   for (let r = 0; r < rows.length; r++) {
     const c = rows[r].seats.findIndex((s) => s.id === id);
     if (c !== -1) return { row: r, col: c };
@@ -287,6 +381,9 @@ function ViewPanel({
   onSwitch,
   onBack,
   onBook,
+  busy,
+  error,
+  showtime,
   webgl,
 }: {
   chosen: Seat[];
@@ -294,7 +391,10 @@ function ViewPanel({
   total: number;
   onSwitch: (id: string) => void;
   onBack: () => void;
-  onBook: () => void;
+  onBook: (name: string, phone: string) => void;
+  busy: boolean;
+  error: string;
+  showtime: string;
   webgl: boolean;
 }) {
   return (
@@ -318,7 +418,7 @@ function ViewPanel({
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-300">Now viewing</p>
         <h2 className="mt-1 text-lg font-semibold">{MOVIE.title}</h2>
         <p className="text-xs text-slate-400">
-          {MOVIE.showtime} · {MOVIE.screen} · {MOVIE.runtime}
+          {showtime} · {MOVIE.screen} · {MOVIE.runtime}
         </p>
         <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-slate-500">Your seats — tap to look from each</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -344,13 +444,35 @@ function ViewPanel({
             <dd>{MOVIE.format}</dd>
           </div>
         </dl>
-        <button
-          type="button"
-          onClick={onBook}
-          className="mt-4 w-full rounded-full bg-teal-400 py-2.5 text-sm font-semibold text-slate-950 hover:bg-teal-300"
+        <form
+          className="mt-4 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            onBook(String(f.get('name') ?? ''), String(f.get('phone') ?? ''));
+          }}
         >
-          Book {chosen.length} seat{chosen.length === 1 ? '' : 's'} · {rupees(total)}
-        </button>
+          <label className="block text-xs text-slate-400">
+            Name
+            <input name="name" required maxLength={80} autoComplete="name" className="mt-1 w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-100" />
+          </label>
+          <label className="block text-xs text-slate-400">
+            Phone
+            <input name="phone" required inputMode="tel" autoComplete="tel" placeholder="98765 43210" className="mt-1 w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-100" />
+          </label>
+          {error && (
+            <p role="alert" className="text-xs text-rose-300">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={busy || chosen.length === 0}
+            className="w-full rounded-full bg-teal-400 py-2.5 text-sm font-semibold text-slate-950 hover:bg-teal-300 disabled:opacity-60"
+          >
+            {busy ? 'Booking…' : `Book ${chosen.length} seat${chosen.length === 1 ? '' : 's'} · ${rupees(total)}`}
+          </button>
+        </form>
       </aside>
     </>
   );
@@ -358,7 +480,7 @@ function ViewPanel({
 
 /* ------------------------------------------------------------------ ticket */
 
-function Ticket({ code, chosen, total, onDone }: { code: string; chosen: Seat[]; total: number; onDone: () => void }) {
+function Ticket({ code, seats, total, showtime, onDone }: { code: string; seats: string[]; total: number; showtime: string; onDone: () => void }) {
   return (
     <main className="absolute inset-0 flex items-center justify-center overflow-y-auto p-4">
       <div className="w-full max-w-sm">
@@ -373,7 +495,7 @@ function Ticket({ code, chosen, total, onDone }: { code: string; chosen: Seat[];
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-300">{MOVIE.format}</p>
             <h2 className="mt-1 text-lg font-semibold">{MOVIE.title}</h2>
             <p className="text-xs text-slate-400">
-              {MOVIE.showtime} · {MOVIE.screen}
+              {showtime} · {MOVIE.screen}
             </p>
           </div>
           <div className="relative border-t border-dashed border-white/15">
@@ -385,7 +507,7 @@ function Ticket({ code, chosen, total, onDone }: { code: string; chosen: Seat[];
             <dl className="min-w-0 flex-1 space-y-2 text-sm">
               <div>
                 <dt className="text-[10px] uppercase tracking-[0.2em] text-slate-500">Seats</dt>
-                <dd className="font-semibold">{chosen.map((s) => s.id).join(', ')}</dd>
+                <dd className="font-semibold">{seats.join(', ')}</dd>
               </div>
               <div>
                 <dt className="text-[10px] uppercase tracking-[0.2em] text-slate-500">Total</dt>
@@ -398,7 +520,7 @@ function Ticket({ code, chosen, total, onDone }: { code: string; chosen: Seat[];
             </dl>
           </div>
         </section>
-        <p className="mt-2 text-center text-[10px] text-slate-500">Demo ticket — not valid for entry.</p>
+        <a href={`/api/bookings/${code}`} className="mt-2 block text-center text-[10px] text-slate-500 underline">Look up this booking</a>
         <button
           type="button"
           onClick={onDone}
@@ -411,33 +533,18 @@ function Ticket({ code, chosen, total, onDone }: { code: string; chosen: Seat[];
   );
 }
 
-/** A QR-style pattern drawn from the booking code. Decorative: it is not a scannable QR code. */
+/** A real, scannable QR code encoding the booking code. */
 function QrCode({ value }: { value: string }) {
-  const n = 21;
-  let h = 2166136261;
-  const cells: boolean[] = [];
-  for (let i = 0; i < n * n; i++) {
-    h ^= value.charCodeAt(i % value.length) + i;
-    h = Math.imul(h, 16777619);
-    cells.push(((h >>> 13) & 1) === 1);
-  }
-  const finder = (x: number, y: number) =>
-    [[0, 0], [n - 7, 0], [0, n - 7]].some(([fx, fy]) => {
-      const dx = x - fx;
-      const dy = y - fy;
-      if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return null;
-      return dx === 0 || dy === 0 || dx === 6 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4);
-    });
-  const inFinder = (x: number, y: number) =>
-    [[0, 0], [n - 7, 0], [0, n - 7]].some(([fx, fy]) => x >= fx && x < fx + 7 && y >= fy && y < fy + 7);
+  const [svg, setSvg] = useState('');
+  useEffect(() => {
+    QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).then(setSvg).catch(() => setSvg(''));
+  }, [value]);
   return (
-    <svg viewBox={`-1 -1 ${n + 2} ${n + 2}`} className="h-24 w-24 shrink-0 rounded-md bg-white p-1" role="img" aria-label={`Booking code ${value}`}>
-      {cells.map((on, i) => {
-        const x = i % n;
-        const y = Math.floor(i / n);
-        const fill = inFinder(x, y) ? finder(x, y) : on;
-        return fill ? <rect key={i} x={x} y={y} width="1" height="1" fill="#0b0e16" /> : null;
-      })}
-    </svg>
+    <div
+      role="img"
+      aria-label={`QR code for booking ${value}`}
+      className="h-24 w-24 shrink-0 rounded-md bg-white p-1 [&>svg]:h-full [&>svg]:w-full"
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
   );
 }
