@@ -1,7 +1,7 @@
 # Avennza — Master Checklist
 
 Legend: `[x]` verified · `[~]` partial · `[ ]` not started · `[!]` blocked (needs owner input)
-Last updated: 2026-12-04 · 80 Vitest tests and 13 Playwright tests passing · browser-tested end to end
+Last updated: 2026-12-04 · 85 Vitest tests and 13 Playwright tests passing · browser-tested end to end
 
 ## 1. Product foundation
 - [~] Branding: the product is named "Avenza"; the brief spells it "Avennza" (owner to confirm); no logo file yet
@@ -57,13 +57,13 @@ Last updated: 2026-12-04 · 80 Vitest tests and 13 Playwright tests passing · b
 - [x] Booking status stays consistent (status derived, never duplicated)
 
 ## 6. Payment and confirmation
-- [!] Payment gateway — **next**: needs Razorpay test keys
+- [!] Payment gateway: on hold by the owner's choice; needs Razorpay test keys
 - [x] Total ticket price (server-side)
 - [ ] Taxes / convenience fees — built together with payments, so the charged amount and the shown amount are the same code
 - [ ] Payment success / failure handling — with payments
 - [x] Booking ID (`AV-XXXXXX`)
 - [x] Digital ticket with a real QR code (`/ticket/:code`)
-- [!] Send booking confirmation (SMS or email): needs a provider key (e.g. Resend or MSG91); the on-screen confirmation and ticket page work now
+- [~] Send booking confirmation: SMS via Twilio is built and tested with a mock (it never blocks or fails a booking). **Live once `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` are set in Vercel.** Email is not built
 - [x] Booking history & ticket retrieval (`/tickets`, "Booked on this device")
 
 ## 7. Testing

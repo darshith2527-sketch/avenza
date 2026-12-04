@@ -1,4 +1,6 @@
+import { after } from 'next/server';
 import { rateLimit } from '@/lib/rateLimit';
+import { sendBookingSms } from '@/lib/notify/sms';
 import { handle, readJson, sessionIdOf } from '@/lib/http';
 import { createBooking } from '@/lib/services/bookingService';
 
@@ -17,7 +19,15 @@ export function POST(request: Request) {
       const body = await readJson(request);
       const input =
         typeof body === 'object' && body !== null ? { ...body, sessionId: sessionIdOf(request) } : body;
-      return createBooking(input);
+      const result = await createBooking(input);
+      // Text the ticket after the response is sent. A new booking only, never
+      // a replayed one, so a double-click can't send two messages.
+      if (!result.replayed) {
+        const phone = (body as { customerPhone?: string }).customerPhone ?? '';
+        const appUrl = process.env.APP_URL || new URL(request.url).origin;
+        after(() => sendBookingSms(result.booking, phone, appUrl).then(() => undefined));
+      }
+      return result;
     },
     (result) => (result.replayed ? 200 : 201),
   );

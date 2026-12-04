@@ -67,7 +67,7 @@ Postgres `avenza_test`) and Playwright.
    convenience fees computed on the server, and seats released on failure or
    expiry. Write tests for payment failure. Keys come from env vars
    `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
-2. Confirmation SMS or email once a provider key is given.
+2. SMS is built (`lib/notify/sms.ts`, Twilio REST, sent with `after()` and never blocking). Email confirmation is still to do.
 3. Optional: phone OTP accounts, push real-time updates, an alerting service.
 
 **Local setup:** `cp .env.example .env.local` and set `DATABASE_URL`. Then run

@@ -23,6 +23,8 @@ If someone else books a seat while you're choosing, it greys out within a few se
 - **Booked on this device:** tickets you booked in this browser are listed automatically.
 - **All bookings on your number:** enter your phone number and any one of your booking codes.
 
+If SMS is switched on, you also get a text with your booking code and ticket link.
+
 At the venue, show the QR code. Each ticket admits you once.
 
 ## For organizers (`/admin`)
@@ -36,5 +38,11 @@ Sign in with the admin key, which is set as `ADMIN_KEY` in the hosting settings.
 - **Check in:** type or scan a booking code at the door. The result is **ADMIT**, **ALREADY USED** or **NOT VALID**.
 - **Cancel** a booking. Only organizers can do this, and the seats become free right away.
 
+## Turning on SMS confirmations (organizer)
+1. Create a free account at twilio.com. On a trial account, verify each phone number you want to text under Verified Caller IDs.
+2. Get a Twilio phone number, then copy the **Account SID** and **Auth Token** from Twilio Console → Account info.
+3. In Vercel → Settings → Environment Variables, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (your Twilio number, like `+15551234567`). Optionally add `APP_URL` = `https://avenza-seats.vercel.app`.
+4. Redeploy. `/admin` shows "SMS confirmations: on".
+
 ## Coming next
-Online payment (Razorpay), and confirmation by SMS or email.
+Online payment (Razorpay).

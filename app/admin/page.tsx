@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { sql } from '@/lib/db/client';
 import { formatPaise } from '@/lib/utils/money';
 import { adminConfigured, isAdmin } from '@/lib/admin/auth';
+import { smsConfigured } from '@/lib/notify/sms';
 import { adminCancel, checkIn, createHall, createShow, login, logout, toggleShow } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -62,6 +63,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <h1 className="text-2xl font-semibold">Organizer dashboard</h1>
         <form action={logout}><button className="text-sm underline">Sign out</button></form>
       </div>
+      <p className="text-sm text-slate-600">
+        SMS confirmations: {smsConfigured() ? <b className="text-teal-800">on (Twilio)</b> : <b>off</b>}
+        {!smsConfigured() && ' — add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM in Vercel to turn them on.'}
+      </p>
       {msg && <p role="status" className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-900">{msg}</p>}
 
       <section className="grid grid-cols-3 gap-3">
