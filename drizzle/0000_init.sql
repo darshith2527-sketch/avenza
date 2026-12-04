@@ -101,8 +101,11 @@ CREATE TABLE bookings (
     status          booking_status NOT NULL DEFAULT 'active',
     idempotency_key uuid NOT NULL UNIQUE,
     created_at      timestamptz NOT NULL DEFAULT now(),
-    cancelled_at    timestamptz
+    cancelled_at    timestamptz,
+    checked_in_at   timestamptz
 );
+
+CREATE INDEX bookings_phone_idx ON bookings (customer_phone);
 
 CREATE INDEX bookings_show_idx ON bookings (show_id, status);
 

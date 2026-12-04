@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="flex gap-4 text-sm">
               <Link href="/movies" className="hover:underline">3D Cinema</Link>
               <Link href="/arena" className="hover:underline">Arena</Link>
-              <Link href="/tickets" className="hover:underline">My ticket</Link>
+              <Link href="/tickets" className="hover:underline">My tickets</Link>
             </div>
           </nav>
         </header>

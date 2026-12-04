@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { sql } from '@/lib/db/client';
 import { formatPaise } from '@/lib/utils/money';
 import { adminConfigured, isAdmin } from '@/lib/admin/auth';
-import { adminCancel, createShow, login, logout, toggleShow } from './actions';
+import { adminCancel, checkIn, createHall, createShow, login, logout, toggleShow } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Organizer dashboard — Avenza', robots: { index: false } };
@@ -47,8 +47,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT coalesce(sum(b.total_paise), 0)::int FROM bookings b WHERE b.show_id = s.id AND b.status = 'active') AS revenue
     FROM shows s JOIN halls h ON h.id = s.hall_id
     WHERE s.starts_at > now() - interval '3 hours' ORDER BY s.starts_at LIMIT 40`;
-  const bookings = await sql<{ code: string; customer_name: string; customer_phone: string; total_paise: number; status: string; title: string; created_at: Date; seats: string }[]>`
-    SELECT b.code, b.customer_name, b.customer_phone, b.total_paise, b.status, s.title, b.created_at,
+  const bookings = await sql<{ code: string; customer_name: string; customer_phone: string; total_paise: number; status: string; title: string; created_at: Date; checked_in_at: Date | null; seats: string }[]>`
+    SELECT b.code, b.customer_name, b.customer_phone, b.total_paise, b.status, s.title, b.created_at, b.checked_in_at,
       (SELECT string_agg(st.row_label || st.seat_number, ', ' ORDER BY st.row_index, st.position_index)
          FROM booking_seats bs JOIN seats st ON st.id = bs.seat_id WHERE bs.booking_id = b.id) AS seats
     FROM bookings b JOIN shows s ON s.id = b.show_id ORDER BY b.created_at DESC LIMIT 30`;
@@ -74,6 +74,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </section>
 
       <section>
+        <h2 className="text-lg font-semibold">Check in a ticket</h2>
+        <form action={checkIn} className="mt-3 flex gap-3">
+          <label className="sr-only" htmlFor="ci">Booking code</label>
+          <input id="ci" name="code" required placeholder="AV-7K4QX2 (or scan the QR into this box)" className="w-80 rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase" />
+          <button className="rounded-full bg-teal-700 px-5 py-2 text-sm font-semibold text-white">Check in</button>
+        </form>
+        <p className="mt-2 text-xs text-slate-500">Each ticket admits once. Cancelled or reused tickets are rejected.</p>
+      </section>
+
+      <section>
         <h2 className="text-lg font-semibold">Add a show</h2>
         <form action={createShow} className="mt-3 grid gap-3 sm:grid-cols-5">
           <label className="text-sm sm:col-span-2">Title<input name="title" required maxLength={120} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
@@ -87,6 +97,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <button className="rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white sm:col-span-5 sm:justify-self-start">Create show</button>
         </form>
         <p className="mt-2 text-xs text-slate-500">Premium seats are charged 1.4× and recliners 1.8× the base price.</p>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold">Add a hall (seat map)</h2>
+        <form action={createHall} className="mt-3 grid gap-3 sm:grid-cols-4">
+          <label className="text-sm">Name<input name="name" required maxLength={60} placeholder="Auditorium 2" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <label className="text-sm">Rows<input name="rows" type="number" min={1} max={24} defaultValue={10} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <label className="text-sm">Seats per row<input name="perRow" type="number" min={1} max={40} defaultValue={16} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <label className="text-sm">Aisle after seat numbers<input name="aisles" placeholder="4, 12" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <label className="text-sm">Premium from row #<input name="premiumFrom" type="number" min={0} max={24} defaultValue={0} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <label className="text-sm">Recliners from row #<input name="reclinerFrom" type="number" min={0} max={24} defaultValue={0} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <label className="text-sm">Blocked seats<input name="blocked" placeholder="A1, C7" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 uppercase" /></label>
+          <label className="text-sm">Wheelchair seats<input name="accessible" placeholder="J1, J16" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 uppercase" /></label>
+          <button className="rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white sm:col-span-4 sm:justify-self-start">Create hall</button>
+        </form>
+        <p className="mt-2 text-xs text-slate-500">Rows are lettered A, B, C… (skipping I and O). 0 means no premium or recliner rows. Then add shows to the new hall above.</p>
       </section>
 
       <section>
@@ -129,7 +155,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>{b.title}</td>
                   <td>{b.seats}</td>
                   <td>{formatPaise(b.total_paise)}</td>
-                  <td>{b.status}</td>
+                  <td>{b.checked_in_at ? 'checked in' : b.status}</td>
                   <td className="text-right">
                     {b.status === 'active' && (
                       <form action={adminCancel}>

@@ -33,8 +33,11 @@ Postgres `avenza_test`) and Playwright.
 - Holds: `lib/services/holdService.ts` with `POST`/`DELETE /api/holds` (5-minute TTL; the
   owner is the `x-session-id` header, one per browser tab). An upsert takes over
   only expired rows. Tested with a 20-way race.
-- The organizer dashboard is `/admin`, gated by the `ADMIN_KEY` env var. Tickets
-  live at `/ticket/:code`, with a lookup form at `/tickets`.
+- The organizer dashboard is `/admin`, gated by the `ADMIN_KEY` env var. It has a hall
+  (seat-map) builder, show creation, one-time ticket check-in (`bookings.checked_in_at`)
+  and cancel. Tickets live at `/ticket/:code`. `/tickets` shows history (phone plus any
+  one code). `/movies?show=` has a showtime picker. Bookings and holds are rate-limited
+  (`lib/rateLimit.ts`), and `/api/health` is there for monitors.
 - Allocation lives in `lib/allocation/`: a sliding window per row with a scorer
   (row, centre, aisle tie-break), category as a filter, and row diversity.
 - `lib/db/setup.ts` runs on every deploy via `vercel-build` and is
@@ -59,14 +62,13 @@ Postgres `avenza_test`) and Playwright.
   blockers.
 
 **Next tasks, in order:**
-1. Payment-gated bookings: add a `pending_payment` status, Razorpay sandbox, and
-   signature verification. Abandoned or failed payments must release seats.
-2. Customer auth (phone OTP or email) and booking history.
-3. Organizer: a seat-layout and venue editor (show and price management
-   already exist at `/admin`).
-4. Tickets: signed QR payloads, a validation endpoint and confirmation email.
-5. Taxes and fees, logging and monitoring, customer docs, and connecting
-   `/arena` to real data.
+1. Payments: a `pending_payment` booking status, Razorpay test mode (order, then
+   checkout, then server-side signature verification and a webhook), taxes and
+   convenience fees computed on the server, and seats released on failure or
+   expiry. Write tests for payment failure. Keys come from env vars
+   `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+2. Confirmation SMS or email once a provider key is given.
+3. Optional: phone OTP accounts, push real-time updates, an alerting service.
 
 **Local setup:** `cp .env.example .env.local` and set `DATABASE_URL`. Then run
 `npm i`, `npm run db:migrate && npm run db:seed` (local only), `npm run dev`

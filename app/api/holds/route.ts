@@ -1,3 +1,4 @@
+import { rateLimit } from '@/lib/rateLimit';
 import { handle, readJson, sessionIdOf } from '@/lib/http';
 import { holdSeats, releaseHolds } from '@/lib/services/holdService';
 import { AppError } from '@/lib/validation/errors';
@@ -7,6 +8,8 @@ export const dynamic = 'force-dynamic';
 
 /** POST /api/holds {showId, seatIds} + x-session-id → replaces this session's holds (5 min). */
 export function POST(request: Request) {
+  const limited = rateLimit(request, 'hold', 60);
+  if (limited) return limited;
   return handle(async () => {
     const body = await readJson(request);
     return holdSeats(typeof body === 'object' && body ? { ...body, sessionId: sessionIdOf(request) } : body);

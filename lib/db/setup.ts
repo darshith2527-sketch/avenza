@@ -37,6 +37,9 @@ async function main() {
 
     const added = await ensureUpcomingShows(sql);
     console.log(`Upcoming shows topped up (+${added}).`);
+    // Additive upgrades for databases created before these columns existed.
+    await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_in_at timestamptz`;
+    await sql`CREATE INDEX IF NOT EXISTS bookings_phone_idx ON bookings (customer_phone)`;
     await ensureCinemaHall(sql);
     console.log('Cinema hall (Screen 3) ready.');
   } finally {

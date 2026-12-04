@@ -61,3 +61,13 @@ export async function nextCinemaShow(sql: Sql) {
     ORDER BY starts_at LIMIT 1`;
   return show ? { id: show.id, startsAt: show.starts_at.toISOString() } : null;
 }
+
+/** All bookable cinema shows, soonest first. */
+export async function cinemaShows(sql: Sql) {
+  const hallId = await ensureCinemaHall(sql);
+  const rows = await sql<{ id: string; starts_at: Date; title: string }[]>`
+    SELECT id, starts_at, title FROM shows
+    WHERE hall_id = ${hallId} AND is_active AND starts_at > now()
+    ORDER BY starts_at LIMIT 8`;
+  return rows.map((r) => ({ id: r.id, title: r.title, startsAt: r.starts_at.toISOString() }));
+}

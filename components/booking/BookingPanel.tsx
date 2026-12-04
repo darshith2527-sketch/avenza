@@ -9,6 +9,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Seat, SeatGroup } from '@/types';
 import { formatPaise } from '@/lib/utils/money';
+import { rememberBooking } from '@/components/tickets/DeviceBookings';
 
 export default function BookingPanel({
   showId,
@@ -63,6 +64,7 @@ export default function BookingPanel({
         router.refresh();
         return;
       }
+      rememberBooking(data.booking.code);
       router.push(`/ticket/${data.booking.code}`);
     } catch {
       setError('Network error. Nothing was booked — try again.');
@@ -105,7 +107,7 @@ export default function BookingPanel({
             <input name="phone" required inputMode="tel" autoComplete="tel" className="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
           </label>
           {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-          <button disabled={busy} className="w-full rounded-full bg-teal-600 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
+          <button disabled={busy} className="w-full rounded-full bg-teal-700 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
             {busy ? 'Booking…' : `Book ${seats.length} seat${seats.length === 1 ? '' : 's'} · ${formatPaise(total)}`}
           </button>
         </form>

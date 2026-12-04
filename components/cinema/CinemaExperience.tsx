@@ -14,6 +14,7 @@ import type { Seat, SeatRow } from '@/types';
 import { nextPosition, type GridPosition, type NavKey } from '@/components/seat-map/navigation';
 import { MOVIE, rupees } from './cinemaLayout';
 import QRCode from 'qrcode';
+import { rememberBooking } from '@/components/tickets/DeviceBookings';
 import type { CinemaScene } from './CinemaScene';
 
 type Stage = 'map' | 'view' | 'ticket';
@@ -213,6 +214,7 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
         return;
       }
       setCode(data.booking.code);
+      rememberBooking(data.booking.code);
       setBooked({ seats: [...selected], total: data.booking.totalPaise ?? total });
       setHoldUntil(null);
       setStage('ticket');
@@ -347,7 +349,7 @@ function SeatMapPanel({
   };
 
   return (
-    <main className="absolute inset-0 flex flex-col items-center overflow-y-auto px-3 pb-36 pt-16 sm:pt-20">
+    <main className="absolute inset-0 flex flex-col items-center overflow-y-auto px-3 pb-36 pt-28 sm:pt-28">
       <h1 className="text-lg font-semibold">Choose your seats</h1>
       {flash && (
         <p role="alert" className="mt-2 rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs text-rose-200">
@@ -481,7 +483,7 @@ function ViewPanel({
       <button
         type="button"
         onClick={onBack}
-        className="absolute left-4 top-14 z-10 rounded-full border border-white/15 bg-black/55 px-3.5 py-1.5 text-xs font-medium backdrop-blur hover:bg-black/75 sm:left-6"
+        className="absolute left-4 top-24 z-10 rounded-full border border-white/15 bg-black/55 px-3.5 py-1.5 text-xs font-medium backdrop-blur hover:bg-black/75 sm:left-6"
       >
         ← Seat map
       </button>
