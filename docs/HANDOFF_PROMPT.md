@@ -30,8 +30,11 @@ Postgres `avenza_test`) and Playwright.
   server in paise (the client never sends prices), and takes a unique
   idempotency key. A race ends with one 201 and the rest 409; this was
   verified with 10 concurrent requests.
-- The `seat_holds` table exists (unique on show and seat, with `expires_at`)
-  but there is **no hold service or API yet**. That is the next task.
+- Holds: `lib/services/holdService.ts` with `POST`/`DELETE /api/holds` (5-minute TTL; the
+  owner is the `x-session-id` header, one per browser tab). An upsert takes over
+  only expired rows. Tested with a 20-way race.
+- The organizer dashboard is `/admin`, gated by the `ADMIN_KEY` env var. Tickets
+  live at `/ticket/:code`, with a lookup form at `/tickets`.
 - Allocation lives in `lib/allocation/`: a sliding window per row with a scorer
   (row, centre, aisle tie-break), category as a filter, and row diversity.
 - `lib/db/setup.ts` runs on every deploy via `vercel-build` and is
@@ -56,16 +59,13 @@ Postgres `avenza_test`) and Playwright.
   blockers.
 
 **Next tasks, in order:**
-1. Hold service and `POST`/`DELETE /api/holds` with a 5-minute TTL, using an ON
-   CONFLICT upsert that only takes over expired holds. Test it with 20 parallel
-   sessions on one seat (exactly 1 should win) and with lock expiry.
-2. Payment-gated bookings: add a `pending_payment` status, Razorpay sandbox, and
+1. Payment-gated bookings: add a `pending_payment` status, Razorpay sandbox, and
    signature verification. Abandoned or failed payments must release seats.
-3. Customer auth (phone OTP or email) and booking history.
-4. Organizer/admin: an event, venue and layout editor, plus show and price
-   management.
-5. Tickets: signed QR payloads, a validation endpoint and confirmation email.
-6. Taxes and fees, logging and monitoring, customer docs, and connecting
+2. Customer auth (phone OTP or email) and booking history.
+3. Organizer: a seat-layout and venue editor (show and price management
+   already exist at `/admin`).
+4. Tickets: signed QR payloads, a validation endpoint and confirmation email.
+5. Taxes and fees, logging and monitoring, customer docs, and connecting
    `/arena` to real data.
 
 **Local setup:** `cp .env.example .env.local` and set `DATABASE_URL`. Then run

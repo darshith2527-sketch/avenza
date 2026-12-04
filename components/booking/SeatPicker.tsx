@@ -13,6 +13,7 @@ import SeatMap from '@/components/seat-map/SeatMap';
 import SeatLegend from '@/components/seat-map/SeatLegend';
 import ScreenIndicator from '@/components/seat-map/ScreenIndicator';
 import SelectionSummary from './SelectionSummary';
+import BookingPanel from './BookingPanel';
 import { AnnouncerProvider, useAnnounce } from '@/components/ui/Announcer';
 import { MAX_SEATS_PER_BOOKING } from '@/lib/allocation/findAdjacentGroups';
 import { rupeesInWords } from '@/components/seat-map/seatLabel';
@@ -129,6 +130,16 @@ function Picker({ availability }: { availability: Availability }) {
 
       <aside className="xl:sticky xl:top-4 xl:self-start">
         <SelectionSummary seats={selectedSeats} onRemove={onToggle} onClear={onClear} />
+        <BookingPanel
+          showId={availability.show.id}
+          seats={selectedSeats}
+          onPick={(ids) => {
+            const next = new Set(ids);
+            selectedRef.current = next;
+            setSelected(next);
+            announce(`Best seats selected. ${describeTotal(next)}`);
+          }}
+        />
       </aside>
     </div>
   );

@@ -28,7 +28,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="text-lg font-semibold tracking-tight">
               Avenza
             </Link>
-            {/* "My bookings" returns in Phase 8, with the /bookings page it links to. */}
+            <div className="flex gap-4 text-sm">
+              <Link href="/movies" className="hover:underline">3D Cinema</Link>
+              <Link href="/arena" className="hover:underline">Arena</Link>
+              <Link href="/tickets" className="hover:underline">My ticket</Link>
+            </div>
           </nav>
         </header>
         <main id="main" className="mx-auto max-w-7xl px-4 py-6">

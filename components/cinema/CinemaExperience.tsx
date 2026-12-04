@@ -36,6 +36,17 @@ function toLabelRows(rows: SeatRow[]): { rows: SeatRow[]; uuid: Map<string, stri
 
 const newKey = () => crypto.randomUUID();
 
+/** One id per browser tab: who owns a seat hold. */
+function tabSession(): string {
+  try {
+    let id = sessionStorage.getItem('avenza-session');
+    if (!id) sessionStorage.setItem('avenza-session', (id = newKey()));
+    return id;
+  } catch {
+    return newKey();
+  }
+}
+
 export default function CinemaExperience({ showId, startsAt }: { showId: string; startsAt: string }) {
   const showtime = useMemo(
     () =>
@@ -57,6 +68,13 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
   const [busy, setBusy] = useState(false);
   const [bookError, setBookError] = useState('');
   const idemKey = useRef(newKey());
+  const session = useRef('');
+  const [holdUntil, setHoldUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const headers = () => {
+    if (!session.current) session.current = tabSession();
+    return { 'content-type': 'application/json', 'x-session-id': session.current };
+  };
 
   const mount = useRef<HTMLDivElement>(null);
   const scene = useRef<CinemaScene | null>(null);
@@ -68,7 +86,7 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
   /** Live availability from the server. Polled, so other people's bookings appear within seconds. */
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/shows/${showId}/seats`, { cache: 'no-store' });
+      const res = await fetch(`/api/shows/${showId}/seats`, { cache: 'no-store', headers: headers() });
       if (!res.ok) throw new Error();
       const data = (await res.json()) as { rows: SeatRow[] };
       const mapped = toLabelRows(data.rows);
@@ -124,7 +142,38 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
     setAnnouncement(`${seat.id} selected.`);
   };
 
+  /** Hold the selection for 5 minutes while the customer checks out. */
+  const holdAndView = async (id: string) => {
+    setBookError('');
+    try {
+      const res = await fetch('/api/holds', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ showId, seatIds: selected.map((l) => uuidByLabel.current.get(l)) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message ?? "Couldn't reserve those seats.";
+        setAnnouncement(msg);
+        await load();
+        setFlash(msg);
+        return;
+      }
+      setHoldUntil(new Date(data.expiresAt).getTime());
+      viewFrom(id);
+    } catch {
+      setFlash('Network error — try again.');
+    }
+  };
+  const [flash, setFlash] = useState('');
+
+  const release = () => {
+    setHoldUntil(null);
+    fetch(`/api/holds?showId=${showId}`, { method: 'DELETE', headers: headers() }).catch(() => {});
+  };
+
   const viewFrom = (id: string) => {
+    setFlash('');
     setViewing(id);
     setStage('view');
     setBookError('');
@@ -133,6 +182,7 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
   };
 
   const backToMap = () => {
+    release();
     setStage('map');
     scene.current?.toOverview();
   };
@@ -144,7 +194,7 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
     try {
       const res = await fetch('/api/bookings', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: headers(),
         body: JSON.stringify({
           showId,
           seatIds: selected.map((l) => uuidByLabel.current.get(l)),
@@ -164,6 +214,7 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
       }
       setCode(data.booking.code);
       setBooked({ seats: [...selected], total: data.booking.totalPaise ?? total });
+      setHoldUntil(null);
       setStage('ticket');
       setAnnouncement('Booking confirmed.');
       idemKey.current = newKey();
@@ -174,6 +225,24 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (holdUntil === null) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [holdUntil]);
+
+  useEffect(() => {
+    if (holdUntil !== null && stage === 'view' && now >= holdUntil) {
+      setHoldUntil(null);
+      setStage('map');
+      scene.current?.toOverview();
+      setFlash('Your 5-minute hold expired. The seats were released — pick again.');
+      load();
+    }
+  }, [now, holdUntil, stage, load]);
+
+  const secondsLeft = holdUntil === null ? null : Math.min(300, Math.max(0, Math.ceil((holdUntil - now) / 1000)));
 
   const done = () => {
     setSelected([]);
@@ -211,7 +280,7 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
         <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">{loadError || 'Loading seats…'}</p>
       )}
       {stage === 'map' && hasRows && (
-        <SeatMapPanel rows={rows} selected={selected} onToggle={toggle} chosen={chosen} total={total} onView={viewFrom} />
+        <SeatMapPanel rows={rows} selected={selected} onToggle={toggle} chosen={chosen} total={total} onView={holdAndView} flash={flash} />
       )}
 
       {stage === 'view' && viewing && (
@@ -225,6 +294,7 @@ export default function CinemaExperience({ showId, startsAt }: { showId: string;
           busy={busy}
           error={bookError}
           showtime={showtime}
+          secondsLeft={secondsLeft}
           webgl={webgl}
         />
       )}
@@ -247,6 +317,7 @@ function SeatMapPanel({
   chosen,
   total,
   onView,
+  flash,
 }: {
   rows: SeatRow[];
   selected: string[];
@@ -254,6 +325,7 @@ function SeatMapPanel({
   chosen: Seat[];
   total: number;
   onView: (id: string) => void;
+  flash: string;
 }) {
   const [pos, setPos] = useState<GridPosition>({ row: 0, col: 0 });
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -277,6 +349,11 @@ function SeatMapPanel({
   return (
     <main className="absolute inset-0 flex flex-col items-center overflow-y-auto px-3 pb-36 pt-16 sm:pt-20">
       <h1 className="text-lg font-semibold">Choose your seats</h1>
+      {flash && (
+        <p role="alert" className="mt-2 rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs text-rose-200">
+          {flash}
+        </p>
+      )}
       <p className="mt-1 text-xs text-slate-400">
         {MOVIE.screen} · {MOVIE.format} · {MOVIE.rating}
       </p>
@@ -384,6 +461,7 @@ function ViewPanel({
   busy,
   error,
   showtime,
+  secondsLeft,
   webgl,
 }: {
   chosen: Seat[];
@@ -392,6 +470,7 @@ function ViewPanel({
   onSwitch: (id: string) => void;
   onBack: () => void;
   onBook: (name: string, phone: string) => void;
+  secondsLeft: number | null;
   busy: boolean;
   error: string;
   showtime: string;
@@ -416,6 +495,11 @@ function ViewPanel({
         className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/10 bg-[#0b0e16]/90 p-4 shadow-2xl backdrop-blur sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-1/2 sm:w-72 sm:-translate-y-1/2 sm:p-5"
       >
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-300">Now viewing</p>
+        {secondsLeft !== null && (
+          <p className="mt-1 text-xs text-amber-300" aria-live="off">
+            Seats held for you · {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+          </p>
+        )}
         <h2 className="mt-1 text-lg font-semibold">{MOVIE.title}</h2>
         <p className="text-xs text-slate-400">
           {showtime} · {MOVIE.screen} · {MOVIE.runtime}
@@ -520,7 +604,7 @@ function Ticket({ code, seats, total, showtime, onDone }: { code: string; seats:
             </dl>
           </div>
         </section>
-        <a href={`/api/bookings/${code}`} className="mt-2 block text-center text-[10px] text-slate-500 underline">Look up this booking</a>
+        <a href={`/ticket/${code}`} className="mt-2 block text-center text-xs text-teal-300 underline">Open your ticket page (bookmark it)</a>
         <button
           type="button"
           onClick={onDone}
