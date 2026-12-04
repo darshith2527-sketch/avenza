@@ -3,7 +3,7 @@ import Link from 'next/link';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Avenza — book seats together',
+  title: 'Avenza Cinemas, Bangalore — book seats together',
   description: 'Seat selection for groups: ranked, explained, and never double-booked.',
 };
 
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="border-b border-slate-200">
           <nav aria-label="Main" className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
             <Link href="/" className="text-lg font-semibold tracking-tight">
-              Avenza
+              Avenza <span className="text-sm font-normal text-slate-500">· Bangalore</span>
             </Link>
             <div className="flex gap-4 text-sm">
               <Link href="/movies" className="hover:underline">3D Cinema</Link>
