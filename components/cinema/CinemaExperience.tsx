@@ -52,7 +52,7 @@ function tabSession(): string {
   }
 }
 
-export default function CinemaExperience({ showId, startsAt, title, hall }: { showId: string; startsAt: string; title: string; hall: string }) {
+export default function CinemaExperience({ showId, startsAt, title, hall, defaultPhone }: { showId: string; startsAt: string; title: string; hall: string; defaultPhone?: string }) {
   const MOVIE = useMemo<MovieInfo>(() => {
     const m = movieFor(title);
     return { ...BASE_MOVIE, title: m.title, rating: m.certificate, runtime: m.runtime, screen: screenName(hall), poster: m.poster };
@@ -304,6 +304,7 @@ export default function CinemaExperience({ showId, startsAt, title, hall }: { sh
 
       {stage === 'view' && viewing && (
         <ViewPanel
+          defaultPhone={defaultPhone}
           chosen={chosen}
           viewing={viewing}
           total={total}
@@ -484,6 +485,7 @@ function ViewPanel({
   showtime,
   secondsLeft,
   webgl,
+  defaultPhone,
 }: {
   chosen: Seat[];
   viewing: string;
@@ -496,6 +498,7 @@ function ViewPanel({
   error: string;
   showtime: string;
   webgl: boolean;
+  defaultPhone?: string;
 }) {
   const MOVIE = useMovie();
   return (
@@ -564,7 +567,7 @@ function ViewPanel({
           </label>
           <label className="block text-xs text-slate-400">
             Phone
-            <input name="phone" required inputMode="tel" autoComplete="tel" placeholder="98765 43210" className="mt-1 w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-100" />
+            <input name="phone" required defaultValue={defaultPhone} inputMode="tel" autoComplete="tel" placeholder="98765 43210" className="mt-1 w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-100" />
           </label>
           {error && (
             <p role="alert" className="text-xs text-rose-300">

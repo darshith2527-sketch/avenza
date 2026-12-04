@@ -4,6 +4,7 @@ import CinemaExperience from '@/components/cinema/CinemaExperience';
 import { sql } from '@/lib/db/client';
 import { cinemaShow, cinemaShows } from '@/lib/db/cinemaHall';
 import { istDate, screenName } from '@/lib/movies';
+import { currentUser } from '@/lib/auth/otp';
 
 export const metadata: Metadata = { title: 'Avenza Cinemas, Bangalore — choose your seats' };
 export const dynamic = 'force-dynamic';
@@ -31,7 +32,7 @@ export default async function MoviesPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <CinemaExperience key={show.id} showId={show.id} startsAt={show.startsAt} title={show.title} hall={show.hall} />
+      <CinemaExperience key={show.id} showId={show.id} startsAt={show.startsAt} title={show.title} hall={show.hall} defaultPhone={(await currentUser()) ?? undefined} />
       <nav aria-label="Dates and showtimes" className="fixed top-11 left-1/2 z-20 flex max-w-[95vw] -translate-x-1/2 flex-col items-center gap-1">
         <div className="scroll-smooth-x flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/10 bg-black/70 p-1 backdrop-blur">
           {dates.map((s) => (

@@ -4,6 +4,7 @@ import { getAvailability } from '@/lib/services/availability';
 import { AppError } from '@/lib/validation/errors';
 import SeatPicker from '@/components/booking/SeatPicker';
 import { movieFor, screenName } from '@/lib/movies';
+import { currentUser } from '@/lib/auth/otp';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,7 +50,7 @@ export default async function ShowPage({ params }: { params: Promise<{ showId: s
           </p>
         </div>
       </div>
-      <SeatPicker availability={availability} />
+      <SeatPicker availability={availability} defaultPhone={(await currentUser()) ?? undefined} />
     </>
   );
 }

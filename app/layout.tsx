@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import './globals.css';
+import { currentUser, prettyPhone } from '@/lib/auth/otp';
+import { logoutAction } from '@/app/login/actions';
 
 export const metadata: Metadata = {
   title: 'Avenza Cinemas, Bangalore — book seats together',
@@ -13,7 +15,8 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await currentUser();
   return (
     <html lang="en-IN">
       <body className="min-h-screen">
@@ -32,6 +35,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/movies" className="hover:underline">3D Cinema</Link>
               <Link href="/arena" className="hover:underline">Arena</Link>
               <Link href="/tickets" className="hover:underline">My tickets</Link>
+              {user ? (
+                <form action={logoutAction} className="flex items-center gap-2">
+                  <span className="text-slate-600">{prettyPhone(user)}</span>
+                  <button className="hover:underline">Log out</button>
+                </form>
+              ) : (
+                <Link href="/login" className="rounded-full bg-slate-900 px-3 py-0.5 font-medium text-white hover:bg-slate-700">Log in</Link>
+              )}
             </div>
           </nav>
         </header>

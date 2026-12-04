@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import postgres from 'postgres';
 import { seedDatabase } from './seedData';
 import { ensureUpcomingShows } from './upcomingShows';
+import { ensureOtpTable } from './otpTable';
 import { ensureCinemaHalls } from './cinemaHall';
 
 async function main() {
@@ -41,6 +42,7 @@ async function main() {
     await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_in_at timestamptz`;
     await sql`CREATE INDEX IF NOT EXISTS bookings_phone_idx ON bookings (customer_phone)`;
     await ensureCinemaHalls(sql);
+    await ensureOtpTable(sql);
     console.log('3D halls (Screens 2 and 3) ready.');
   } finally {
     await sql.end();
